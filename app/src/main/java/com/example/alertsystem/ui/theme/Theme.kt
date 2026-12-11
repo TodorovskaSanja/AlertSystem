@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import com.example.alertsystem.ui.theme.FinkiTypography
 
 /**
  * Единствената тема за сите модули. Dynamic color (Material You) е намерно исклучен,

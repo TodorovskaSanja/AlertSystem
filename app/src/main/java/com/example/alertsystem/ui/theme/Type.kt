@@ -1,4 +1,4 @@
-package mk.ukim.finki.blizu.core.designsystem
+package com.example.alertsystem.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -6,6 +6,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.example.alertsystem.R
 
 /** Montserrat (SIL OFL 1.1) — res/font/montserrat_regular.ttf, res/font/montserrat_bold.ttf */
 val Montserrat = FontFamily(
