@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Blizu.Starting.Blank">
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>
