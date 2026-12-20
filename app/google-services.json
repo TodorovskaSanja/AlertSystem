@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "873545982814",
+    "project_id": "blizu-alert-system",
+    "storage_bucket": "blizu-alert-system.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:873545982814:android:7f219171bf22e5e87ca5cf",
+        "android_client_info": {
+          "package_name": "com.example.alertsystem"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_Y4V0d1Yhy6yb0-_XUPpIlYvqPUhSB7g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
