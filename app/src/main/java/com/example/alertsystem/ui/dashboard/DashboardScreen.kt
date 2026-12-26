@@ -1,0 +1,179 @@
+package com.example.alertsystem.ui.dashboard
+
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.alertsystem.core.model.Reminder
+import com.example.alertsystem.core.model.Status
+import com.example.alertsystem.ui.components.ReminderCard
+import mk.ukim.finki.blizu.core.designsystem.FinkiTheme
+import java.text.SimpleDateFormat
+import java.util.*
+
+val sampleReminders = listOf(
+    Reminder(1, "Утринска терапија", "09:00", Status.CONFIRMED, "Потврдено во 09:03"),
+    Reminder(2, "Пиење вода", "11:00", Status.SNOOZED, "Одложено до 11:15"),
+    Reminder(3, "Попладневна прошетка", "15:00", Status.MISSED, "Пропуштено"),
+    Reminder(4, "Вечерна терапија", "20:00", Status.CONFIRMED, "Потврдено во 20:02")
+)
+
+private fun todayUtcMillis(): Long {
+    val now = Calendar.getInstance()
+    return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis
+}
+
+private fun dateLabel(millis: Long): String {
+    val format = SimpleDateFormat("d MMMM", Locale("mk", "MK"))
+    format.timeZone = TimeZone.getTimeZone("UTC")
+    val date = format.format(Date(millis))
+    return if (millis == todayUtcMillis()) "Денес, $date" else date
+}
+
+@Composable
+fun DashboardScreen(reminders: List<Reminder> = sampleReminders) {
+    var tab by rememberSaveable { mutableStateOf(0) }
+    var date by rememberSaveable { mutableStateOf(todayUtcMillis()) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+
+    // Засега имаме примерни податоци само за денес
+    val shown = if (date == todayUtcMillis()) reminders else emptyList()
+    val confirmed = shown.count { it.status == Status.CONFIRMED }
+    val snoozed = shown.count { it.status == Status.SNOOZED }
+    val missed = shown.count { it.status == Status.MISSED }
+    val summary = "$confirmed од ${shown.size} потврдени"
+    val details = "Одложени: $snoozed · Пропуштени: $missed"
+
+    val context = LocalContext.current
+    var ready by remember { mutableStateOf(false) }
+    val tts = remember { TextToSpeech(context) { ready = it == TextToSpeech.SUCCESS } }
+    DisposableEffect(Unit) { onDispose { tts.shutdown() } }
+
+    fun readAloud() {
+        if (!ready || tts.setLanguage(Locale("mk", "MK")) < TextToSpeech.LANG_AVAILABLE) {
+            Toast.makeText(context, "Гласот не е достапен на овој уред", Toast.LENGTH_LONG).show()
+            return
+        }
+        val list = shown.joinToString(". ") { "${it.time}, ${it.title}, ${it.detail}" }
+        tts.speak("$summary. $details. $list", TextToSpeech.QUEUE_FLUSH, null, "screen")
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Потсетници",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (tab == 0) OutlinedButton(onClick = ::readAloud) {
+                    Icon(Icons.Default.VolumeUp, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Прочитај")
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Денес", "Сите потсетници").forEachIndexed { index, label ->
+                    val modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics {
+                        selected = tab == index
+                        role = Role.Tab
+                    }
+                    if (tab == index) Button(
+                        onClick = { tab = index },
+                        modifier = modifier,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiary,
+                            contentColor = MaterialTheme.colorScheme.onTertiary
+                        )
+                    ) { Text(label) }
+                    else OutlinedButton(onClick = { tab = index }, modifier = modifier) { Text(label) }
+                }
+            }
+        }
+        if (tab == 0) {
+            item {
+                OutlinedButton(
+                    onClick = { showPicker = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                ) {
+                    Icon(Icons.Default.DateRange, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(dateLabel(date), modifier = Modifier.weight(1f))
+                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Избери датум")
+                }
+            }
+            item {
+                OutlinedCard(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(summary, style = MaterialTheme.typography.titleLarge)
+                        val missedColor = FinkiTheme.extra.statusReview
+                        Text(
+                            buildAnnotatedString {
+                                append("Одложени: $snoozed · ")
+                                withStyle(SpanStyle(color = missedColor)) {
+                                    append("Пропуштени: $missed")
+                                }
+                            },
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+                }
+            }
+            if (shown.isEmpty()) item { Text("Нема потсетници за овој датум") }
+            items(shown, key = { it.id }) { ReminderCard(it) }
+        } else {
+            item { Text("Сите потсетници (член 2)") }
+        }
+    }
+
+    if (showPicker) DateDialog(date, onPick = { date = it }, onClose = { showPicker = false })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateDialog(initial: Long, onPick: (Long) -> Unit, onClose: () -> Unit) {
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial)
+    DatePickerDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let(onPick)
+                onClose()
+            }) { Text("Избери") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Откажи") } }
+    ) { DatePicker(state) }
+}
+
+@Preview
+@Composable
+fun DashboardPreview() {
+    FinkiTheme { Surface { DashboardScreen() } }
+}

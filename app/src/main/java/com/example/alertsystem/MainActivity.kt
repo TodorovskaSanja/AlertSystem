@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.example.alertsystem.ui.BlizuSplashScreen
 import mk.ukim.finki.blizu.core.designsystem.FinkiTheme
+import com.example.alertsystem.ui.navigation.AppNavHost
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,17 +32,13 @@ class MainActivity : ComponentActivity() {
                 if (showSplash) {
                     BlizuSplashScreen(onFinished = { showSplash = false })
                 } else {
-                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                        Greeting(
-                            name = "Blizu",
-                            modifier = Modifier.padding(innerPadding)
-                        )
-                    }
+                    AppNavHost()
                 }
             }
         }
     }
 }
+
 
 @Composable
 fun Greeting(name: String, modifier: Modifier = Modifier) {

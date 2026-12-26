@@ -58,4 +58,5 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation("androidx.navigation:navigation-compose:2.9.0")
 }
