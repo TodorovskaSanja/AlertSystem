@@ -7,13 +7,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.*
 import com.example.alertsystem.ui.dashboard.DashboardScreen
+import com.example.alertsystem.ui.reminders.AddReminderScreen
+import com.example.alertsystem.ui.reminders.EditReminderScreen
+import com.example.alertsystem.ui.reminders.ReminderScheduleScreen
 
 @Composable
 fun AppNavHost() {
     val nav = rememberNavController()
     val current = nav.currentBackStackEntryAsState().value?.destination?.route
+
     val tabs = listOf(
         Triple("home", "Почетна", Icons.Default.Home),
         Triple("reminders", "Потсетници", Icons.Default.Notifications),
@@ -26,9 +32,17 @@ fun AppNavHost() {
                 tabs.forEach { (route, label, icon) ->
                     NavigationBarItem(
                         selected = current == route,
-                        onClick = { nav.navigate(route) { launchSingleTop = true } },
-                        icon = { Icon(icon, contentDescription = null) },
-                        label = { Text(label) },
+                        onClick = {
+                            nav.navigate(route) {
+                                launchSingleTop = true
+                            }
+                        },
+                        icon = {
+                            Icon(icon, contentDescription = null)
+                        },
+                        label = {
+                            Text(label)
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -39,10 +53,79 @@ fun AppNavHost() {
             }
         }
     ) { padding ->
-        NavHost(nav, startDestination = "reminders", modifier = Modifier.padding(padding)) {
-            composable("home") { Text("Почетна") }
-            composable("reminders") { DashboardScreen() }
-            composable("overview") { Text("Преглед") }
+
+        NavHost(
+            navController = nav,
+            startDestination = "reminders",
+            modifier = Modifier.padding(padding)
+        ) {
+
+            composable("home") {
+                Text("Почетна")
+            }
+
+            composable("reminders") {
+                DashboardScreen(
+                    onOpenReminderSchedule = {
+                        nav.navigate("reminder_schedule")
+                    }
+                )
+            }
+
+            composable("overview") {
+                Text("Преглед")
+            }
+
+            // list with all reminders
+            composable("reminder_schedule") {
+                ReminderScheduleScreen(
+                    onBack = {
+                        nav.popBackStack()
+                    },
+                    onAddReminder = {
+                        nav.navigate("add_reminder")
+                    },
+                    onEditReminder = { id ->
+                        nav.navigate("edit_reminder/$id")
+                    }
+                )
+            }
+
+            // add new reminder
+            composable("add_reminder") {
+                AddReminderScreen(
+                    onBack = {
+                        nav.popBackStack()
+                    },
+                    onSaved = {
+                        nav.popBackStack()
+                    }
+                )
+            }
+
+            // edit reminder
+            composable(
+                route = "edit_reminder/{reminderId}",
+                arguments = listOf(
+                    navArgument("reminderId") {
+                        type = NavType.IntType
+                    }
+                )
+            ) { backStackEntry ->
+
+                val reminderId = backStackEntry.arguments
+                    ?.getInt("reminderId") ?: return@composable
+
+                EditReminderScreen(
+                    reminderId = reminderId,
+                    onBack = {
+                        nav.popBackStack()
+                    },
+                    onSaved = {
+                        nav.popBackStack()
+                    }
+                )
+            }
         }
     }
 }

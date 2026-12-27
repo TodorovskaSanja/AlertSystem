@@ -28,6 +28,7 @@ import com.example.alertsystem.ui.components.ReminderCard
 import mk.ukim.finki.blizu.core.designsystem.FinkiTheme
 import java.text.SimpleDateFormat
 import java.util.*
+import mk.ukim.finki.blizu.core.designsystem.FinkiSecondaryButton
 
 val sampleReminders = listOf(
     Reminder(1, "Утринска терапија", "09:00", Status.CONFIRMED, "Потврдено во 09:03"),
@@ -52,7 +53,10 @@ private fun dateLabel(millis: Long): String {
 }
 
 @Composable
-fun DashboardScreen(reminders: List<Reminder> = sampleReminders) {
+fun DashboardScreen(
+    reminders: List<Reminder> = sampleReminders,
+    onOpenReminderSchedule: () -> Unit = {}
+) {
     var tab by rememberSaveable { mutableStateOf(0) }
     var date by rememberSaveable { mutableStateOf(todayUtcMillis()) }
     var showPicker by rememberSaveable { mutableStateOf(false) }
@@ -83,6 +87,7 @@ fun DashboardScreen(reminders: List<Reminder> = sampleReminders) {
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -91,6 +96,7 @@ fun DashboardScreen(reminders: List<Reminder> = sampleReminders) {
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
+
                 if (tab == 0) OutlinedButton(onClick = ::readAloud) {
                     Icon(Icons.Default.VolumeUp, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -116,6 +122,13 @@ fun DashboardScreen(reminders: List<Reminder> = sampleReminders) {
                     else OutlinedButton(onClick = { tab = index }, modifier = modifier) { Text(label) }
                 }
             }
+        }
+        item {
+            FinkiSecondaryButton(
+                text = "Управувај со потсетници",
+                onClick = onOpenReminderSchedule,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         if (tab == 0) {
             item {
