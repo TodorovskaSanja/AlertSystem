@@ -1,5 +1,6 @@
 package com.example.alertsystem.ui.navigation
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -61,7 +62,13 @@ fun AppNavHost() {
         ) {
 
             composable("home") {
-                Text("Почетна")
+                Column {
+                    Text("Почетна")
+                    mk.ukim.finki.blizu.core.designsystem.FinkiOutlinedButton(
+                        text = "Одјави се",
+                        onClick = { com.example.alertsystem.core.firebase.FirebaseProvider.auth.signOut() }
+                    )
+                }
             }
 
             composable("reminders") {
