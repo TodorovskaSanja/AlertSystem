@@ -38,6 +38,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import mk.ukim.finki.blizu.core.designsystem.FinkiDimens
 import mk.ukim.finki.blizu.core.designsystem.FinkiPrimaryButton
 import java.util.Calendar
+import com.example.alertsystem.core.model.dayKey
+import com.example.alertsystem.core.model.dueMillis
+import android.widget.Toast
 import java.util.TimeZone
 
 import androidx.compose.ui.tooling.preview.Preview
@@ -69,6 +72,8 @@ fun AddReminderScreen(viewModel: ReminderViewModel = rememberReminderViewModel()
     var selectedMinute by rememberSaveable { mutableStateOf(0) }
 
     var selectedDays by rememberSaveable { mutableStateOf(setOf(1, 2, 3, 4, 5, 6, 7)) }
+    var onceMode by rememberSaveable { mutableStateOf(false) }
+    var selectedDate by rememberSaveable { mutableStateOf(dayKey(System.currentTimeMillis())) }
 
     var titleError by rememberSaveable { mutableStateOf(false) }
 
@@ -176,32 +181,14 @@ fun AddReminderScreen(viewModel: ReminderViewModel = rememberReminderViewModel()
             }
         }
 
-        Text(text = "Повторување",
-            style = MaterialTheme.typography.titleMedium
+        ScheduleSection(
+            onceMode = onceMode,
+            onModeChange = { onceMode = it },
+            selectedDays = selectedDays,
+            onDaysChange = { selectedDays = it },
+            selectedDate = selectedDate,
+            onDateChange = { selectedDate = it },
         )
-
-        Text(text = "Изберете ги деновите во кои треба да се повторува потсетникот.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(FinkiDimens.Space2),
-            verticalArrangement = Arrangement.spacedBy(FinkiDimens.Space2)
-        ) {
-            weekDays.forEach { (dayNumber, dayLabel) ->
-                FilterChip(
-                    selected = dayNumber in selectedDays,
-                    onClick = {
-                        selectedDays = if (dayNumber in selectedDays) {
-                            selectedDays - dayNumber
-                        } else {
-                            selectedDays + dayNumber
-                        }
-                    },
-                    label = { Text(dayLabel) }
-                )
-            }
-        }
 
         Spacer(modifier = Modifier.height(FinkiDimens.Space2))
 
@@ -211,6 +198,8 @@ fun AddReminderScreen(viewModel: ReminderViewModel = rememberReminderViewModel()
             onClick = {
                 if (title.isBlank()) {
                     titleError = true
+                } else if (onceMode && dueMillis(selectedDate, timeText) <= System.currentTimeMillis()) {
+                    Toast.makeText(context, "Избраниот датум и време веќе поминале.", Toast.LENGTH_LONG).show()
                 } else {
                     val reminder = com.example.alertsystem.core.database.ReminderEntity(
                         title = title.trim(),
@@ -218,9 +207,10 @@ fun AddReminderScreen(viewModel: ReminderViewModel = rememberReminderViewModel()
                         icon = selectedIcon,
                         hour = selectedHour,
                         minute = selectedMinute,
-                        repeatDays = selectedDays.sorted(),
+                        repeatDays = if (onceMode) emptyList() else selectedDays.sorted(),
                         isActive = true,
-                        timeZone = TimeZone.getDefault().id
+                        timeZone = TimeZone.getDefault().id,
+                        date = if (onceMode) selectedDate else null
                     )
 
                     viewModel.addReminder(reminder)

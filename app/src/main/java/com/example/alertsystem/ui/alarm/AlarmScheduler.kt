@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import com.example.alertsystem.MainActivity
 import com.example.alertsystem.core.database.ReminderEntity
+import com.example.alertsystem.core.model.dueMillis
 import java.util.Calendar
 
 object AlarmScheduler {
@@ -49,6 +50,11 @@ object AlarmScheduler {
     // repeatDays: 1 = Monday ... 7 = Sunday
     private fun nextTrigger(r: ReminderEntity): Long? {
         val now = System.currentTimeMillis()
+        // One-time reminder: its moment, or nothing once it has passed
+        r.date?.let { date ->
+            val at = dueMillis(date, "%02d:%02d".format(r.hour, r.minute))
+            return if (at > now) at else null
+        }
         return (0..7).map { offset ->
             Calendar.getInstance().apply {
                 add(Calendar.DAY_OF_YEAR, offset)

@@ -15,11 +15,20 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 
-data class TodayItem(val reminderId: Int, val title: String, val time: String, val status: Status)
+data class TodayItem(
+    val reminderId: Int,
+    val title: String,
+    val time: String,
+    val status: Status,
+    val date: String = "",        // "yyyy-MM-dd"
+    val detail: String = "",      // "Потврдено во 09:03"
+    val message: String = "",
+    val icon: String = "",
+)
 
 enum class DayState { OK, MISSED, NO_DATA, FUTURE }
 
-data class WeekDay(val label: String, val state: DayState, val isToday: Boolean)
+data class WeekDay(val label: String, val state: DayState, val isToday: Boolean, val date: String = "")
 
 data class OverviewUiState(
     val patientName: String = "Баба Марија",   // hardcoded until Team 1 provides patient linking
@@ -70,14 +79,22 @@ class OverviewViewModel(
     ): OverviewUiState {
         val todayKey = dayKey(now)
         val todayLogs = logs.filter { it.date == todayKey }.associateBy { it.reminderId }
-        val todayDow = isoDay(Calendar.getInstance().apply { timeInMillis = now })
 
         // Today: every active reminder scheduled for today's weekday
-        val today = reminders.filter { todayDow in it.repeatDays }.map { r ->
+        val today = reminders.filter { it.occursOn(todayKey) }.map { r ->
             val due = millisAt(now, r.hour, r.minute)
             val log = todayLogs[r.id]
             val status = resolveStatus(log?.status, log?.at ?: 0L, due, now)
-            TodayItem(r.id, r.title, "%02d:%02d".format(r.hour, r.minute), status)
+            TodayItem(
+                reminderId = r.id,
+                title = r.title,
+                time = "%02d:%02d".format(r.hour, r.minute),
+                status = status,
+                date = todayKey,
+                detail = statusDetail(status, log?.at),
+                message = r.message,
+                icon = r.icon,
+            )
         }
 
         val needsCheck = today.filter {
@@ -103,7 +120,7 @@ class OverviewViewModel(
                 }
             }
             cal.add(Calendar.DAY_OF_YEAR, 1)
-            WeekDay(label, state, key == todayKey)
+            WeekDay(label, state, key == todayKey, key)
         }
         val counted = week.count { it.state == DayState.OK || it.state == DayState.MISSED }
         val okDays = week.count { it.state == DayState.OK }

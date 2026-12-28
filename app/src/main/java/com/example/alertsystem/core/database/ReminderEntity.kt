@@ -15,5 +15,7 @@ data class ReminderEntity(
     val minute: Int,
     val repeatDays: List<Int>,
     val isActive: Boolean,
-    val timeZone: String
+    val timeZone: String,
+    // "yyyy-MM-dd" for a one-time reminder; null = repeats on repeatDays
+    val date: String? = null,
 )

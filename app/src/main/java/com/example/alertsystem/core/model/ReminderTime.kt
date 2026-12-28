@@ -1,5 +1,6 @@
 package com.example.alertsystem.core.model
 
+import com.example.alertsystem.core.database.ReminderEntity
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -47,4 +48,29 @@ fun resolveStatus(logStatus: String?, logAt: Long, due: Long, now: Long): Status
     Status.CONFIRMED.name -> Status.CONFIRMED
     Status.SNOOZED.name -> if (now < logAt + GRACE_MS) Status.SNOOZED else Status.MISSED
     else -> if (now < due + GRACE_MS) Status.PENDING else Status.MISSED
+}
+
+// one-time (dated) reminders
+
+// Does this reminder fire on the given day?
+fun ReminderEntity.occursOn(key: String): Boolean =
+    if (date != null) date == key else isoDayOfKey(key) in repeatDays
+
+private val mk = Locale("mk", "MK")
+
+// "15 јануари"
+fun shortDate(key: String): String =
+    SimpleDateFormat("d MMMM", mk).format(keyFormat().parse(key)!!)
+
+// "Четврток, 15 јануари"
+fun longDate(key: String): String =
+    SimpleDateFormat("EEEE, d MMMM", mk).format(keyFormat().parse(key)!!)
+        .replaceFirstChar { it.titlecase(mk) }
+
+// Text under a reminder: "Потврдено во 09:03", "Одложено до 11:15", "Пропуштено"
+fun statusDetail(status: Status, logAt: Long?): String = when (status) {
+    Status.CONFIRMED -> if (logAt != null) "Потврдено во ${clock(logAt)}" else "Потврдено"
+    Status.SNOOZED -> if (logAt != null) "Одложено до ${clock(logAt)}" else "Одложено"
+    Status.MISSED -> "Пропуштено"
+    Status.PENDING -> if (logAt != null) "Чека потврда" else "Закажано"
 }

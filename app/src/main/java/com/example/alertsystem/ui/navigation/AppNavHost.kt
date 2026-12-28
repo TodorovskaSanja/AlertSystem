@@ -12,10 +12,11 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.compose.*
 import com.example.alertsystem.ui.dashboard.DashboardScreen
+import com.example.alertsystem.ui.home.HomeScreen
 import com.example.alertsystem.ui.overview.OverviewScreen
+import com.example.alertsystem.ui.overview.PatientHistoryScreen
 import com.example.alertsystem.ui.reminders.AddReminderScreen
 import com.example.alertsystem.ui.reminders.EditReminderScreen
-import com.example.alertsystem.ui.reminders.ReminderScheduleScreen
 
 @Composable
 fun AppNavHost() {
@@ -33,7 +34,9 @@ fun AppNavHost() {
             NavigationBar {
                 tabs.forEach { (route, label, icon) ->
                     NavigationBarItem(
-                        selected = current == route,
+                        selected = current == route ||
+                            (route == "reminders" && (current == "add_reminder" || current?.startsWith("edit_reminder") == true)) ||
+                            (route == "overview" && current?.startsWith("patient_history") == true),
                         onClick = {
                             nav.navigate(route) {
                                 launchSingleTop = true
@@ -58,44 +61,47 @@ fun AppNavHost() {
 
         NavHost(
             navController = nav,
-            startDestination = "reminders",
+            startDestination = "home",
             modifier = Modifier.padding(padding)
         ) {
 
             composable("home") {
-                Column {
-                    Text("Почетна")
-                    mk.ukim.finki.blizu.core.designsystem.FinkiOutlinedButton(
-                        text = "Одјави се",
-                        onClick = { com.example.alertsystem.core.firebase.FirebaseProvider.auth.signOut() }
-                    )
-                }
+                HomeScreen()
             }
 
             composable("reminders") {
                 DashboardScreen(
-                    onOpenReminderSchedule = {
-                        nav.navigate("reminder_schedule")
-                    }
-                )
-            }
-
-            composable("overview") {
-                OverviewScreen()
-            }
-
-            // list with all reminders
-            composable("reminder_schedule") {
-                ReminderScheduleScreen(
-                    onBack = {
-                        nav.popBackStack()
-                    },
                     onAddReminder = {
                         nav.navigate("add_reminder")
                     },
                     onEditReminder = { id ->
                         nav.navigate("edit_reminder/$id")
                     }
+                )
+            }
+
+            composable("overview") {
+                OverviewScreen(
+                    onOpenHistory = { date ->
+                        nav.navigate(if (date == null) "patient_history" else "patient_history?date=$date")
+                    }
+                )
+            }
+
+            // caregiver: full history of confirmed/missed reminders
+            composable(
+                route = "patient_history?date={date}",
+                arguments = listOf(
+                    navArgument("date") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    }
+                )
+            ) { backStackEntry ->
+                PatientHistoryScreen(
+                    date = backStackEntry.arguments?.getString("date"),
+                    onBack = { nav.popBackStack() }
                 )
             }
 

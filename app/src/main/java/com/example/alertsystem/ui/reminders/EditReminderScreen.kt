@@ -15,6 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,8 +37,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.alertsystem.core.database.ReminderEntity
 import mk.ukim.finki.blizu.core.designsystem.FinkiDimens
+import mk.ukim.finki.blizu.core.designsystem.FinkiOutlinedButton
 import mk.ukim.finki.blizu.core.designsystem.FinkiPrimaryButton
 import java.util.TimeZone
+import com.example.alertsystem.core.model.dayKey
+import com.example.alertsystem.core.model.dueMillis
+import android.widget.Toast
 
 private data class EditReminderCategory(
     val label: String,
@@ -61,6 +67,7 @@ fun EditReminderScreen(reminderId: Int, viewModel: ReminderViewModel = rememberR
                        onBack: () -> Unit, onSaved: () -> Unit
 ) {
     val context = LocalContext.current
+    var confirmDelete by remember { mutableStateOf(false) }
 
     var reminder by remember(reminderId) {
         mutableStateOf<ReminderEntity?>(null)
@@ -84,6 +91,12 @@ fun EditReminderScreen(reminderId: Int, viewModel: ReminderViewModel = rememberR
     var selectedDays by rememberSaveable(reminderId) {
         mutableStateOf(setOf<Int>())
     }
+    var onceMode by rememberSaveable(reminderId) {
+        mutableStateOf(false)
+    }
+    var selectedDate by rememberSaveable(reminderId) {
+        mutableStateOf(dayKey(System.currentTimeMillis()))
+    }
     var isActive by rememberSaveable(reminderId) {
         mutableStateOf(true)
     }
@@ -105,7 +118,9 @@ fun EditReminderScreen(reminderId: Int, viewModel: ReminderViewModel = rememberR
             selectedIcon = existingReminder.icon
             selectedHour = existingReminder.hour
             selectedMinute = existingReminder.minute
-            selectedDays = existingReminder.repeatDays.toSet()
+            selectedDays = existingReminder.repeatDays.toSet().ifEmpty { (1..7).toSet() }
+            onceMode = existingReminder.date != null
+            existingReminder.date?.let { selectedDate = it }
             isActive = existingReminder.isActive
         }
 
@@ -237,32 +252,15 @@ fun EditReminderScreen(reminderId: Int, viewModel: ReminderViewModel = rememberR
             }
         }
 
-        Text(text = "Повторување",
-            style = MaterialTheme.typography.titleMedium
+        ScheduleSection(
+            onceMode = onceMode,
+            onModeChange = { onceMode = it },
+            selectedDays = selectedDays,
+            onDaysChange = { selectedDays = it },
+            selectedDate = selectedDate,
+            onDateChange = { selectedDate = it },
         )
 
-        Text(text = "Изберете ги деновите во кои треба да се повторува потсетникот.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(FinkiDimens.Space2),
-            verticalArrangement = Arrangement.spacedBy(FinkiDimens.Space2)
-        ) {
-            editWeekDays.forEach { (dayNumber, dayLabel) ->
-                FilterChip(
-                    selected = dayNumber in selectedDays,
-                    onClick = {
-                        selectedDays = if (dayNumber in selectedDays) {
-                            selectedDays - dayNumber
-                        } else {
-                            selectedDays + dayNumber
-                        }
-                    },
-                    label = { Text(dayLabel) }
-                )
-            }
-        }
         Spacer(modifier = Modifier.height(FinkiDimens.Space2))
 
         FinkiPrimaryButton(
@@ -270,6 +268,8 @@ fun EditReminderScreen(reminderId: Int, viewModel: ReminderViewModel = rememberR
             onClick = {
                 if (title.isBlank()) {
                     titleError = true
+                } else if (onceMode && dueMillis(selectedDate, timeText) <= System.currentTimeMillis()) {
+                    Toast.makeText(context, "Избраниот датум и време веќе поминале.", Toast.LENGTH_LONG).show()
                 } else {
                     val updatedReminder = reminder!!.copy(
                         title = title.trim(),
@@ -277,9 +277,10 @@ fun EditReminderScreen(reminderId: Int, viewModel: ReminderViewModel = rememberR
                         icon = selectedIcon,
                         hour = selectedHour,
                         minute = selectedMinute,
-                        repeatDays = selectedDays.sorted(),
+                        repeatDays = if (onceMode) emptyList() else selectedDays.sorted(),
                         isActive = isActive,
-                        timeZone = TimeZone.getDefault().id
+                        timeZone = TimeZone.getDefault().id,
+                        date = if (onceMode) selectedDate else null
                     )
 
                     viewModel.updateReminder(updatedReminder)
@@ -288,6 +289,32 @@ fun EditReminderScreen(reminderId: Int, viewModel: ReminderViewModel = rememberR
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = title.isNotBlank()
+        )
+
+        // Delete lives here, since the list in "Сите потсетници" has no delete icon
+        FinkiOutlinedButton(
+            text = "Избриши потсетник",
+            onClick = { confirmDelete = true },
+            modifier = Modifier.fillMaxWidth(),
+            icon = Icons.Default.Delete
+        )
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Избриши потсетник?") },
+            text = { Text("Дали сте сигурни дека сакате да го избришете потсетникот \"$title\"?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteReminder(reminderId)
+                    confirmDelete = false
+                    onSaved()
+                }) { Text("Избриши") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Откажи") }
+            }
         )
     }
 }

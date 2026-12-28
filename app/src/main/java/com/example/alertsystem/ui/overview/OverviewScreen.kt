@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -41,7 +42,10 @@ fun rememberOverviewViewModel(): OverviewViewModel {
 }
 
 @Composable
-fun OverviewScreen(viewModel: OverviewViewModel = rememberOverviewViewModel()) {
+fun OverviewScreen(
+    onOpenHistory: (date: String?) -> Unit = {},
+    viewModel: OverviewViewModel = rememberOverviewViewModel(),
+) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     OverviewContent(
@@ -49,11 +53,19 @@ fun OverviewScreen(viewModel: OverviewViewModel = rememberOverviewViewModel()) {
         // ACTION_DIAL opens the dialer with the number filled in; needs no permission
         onCall = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${state.patientPhone}"))) },
         onMarkReviewed = viewModel::markReviewed,
+        onOpenHistory = onOpenHistory,
     )
 }
 
 @Composable
-fun OverviewContent(state: OverviewUiState, onCall: () -> Unit, onMarkReviewed: (TodayItem) -> Unit) {
+fun OverviewContent(
+    state: OverviewUiState,
+    onCall: () -> Unit,
+    onMarkReviewed: (TodayItem) -> Unit,
+    onOpenHistory: (date: String?) -> Unit = {},
+) {
+    var opened by remember { mutableStateOf<TodayItem?>(null) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = FinkiDimens.Space4),
         verticalArrangement = Arrangement.spacedBy(FinkiDimens.Space3),
@@ -63,9 +75,19 @@ fun OverviewContent(state: OverviewUiState, onCall: () -> Unit, onMarkReviewed: 
         items(state.needsCheck, key = { it.reminderId }) { item ->
             NeedsCheckCard(item, state.patientName.split(" ").last(), onCall) { onMarkReviewed(item) }
         }
-        item { TodayCard(state) }
-        item { WeekCard(state.week, state.weekSummary) }
+        item { TodayCard(state, onOpen = { opened = it }) }
+        item { WeekCard(state.week, state.weekSummary, onOpenDay = { onOpenHistory(it) }) }
+        item {
+            FinkiOutlinedButton(
+                text = "Целосна историја",
+                onClick = { onOpenHistory(null) },
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Default.History,
+            )
+        }
     }
+
+    opened?.let { ReminderDetailDialog(it) { opened = null } }
 }
 
 @Composable
@@ -111,7 +133,7 @@ private fun NeedsCheckCard(item: TodayItem, firstName: String, onCall: () -> Uni
 }
 
 @Composable
-private fun TodayCard(state: OverviewUiState) {
+private fun TodayCard(state: OverviewUiState, onOpen: (TodayItem) -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(FinkiDimens.Space4), verticalArrangement = Arrangement.spacedBy(FinkiDimens.Space3)) {
             Text("Денес: ${state.confirmedToday} од ${state.today.size} потврдени",
@@ -119,15 +141,20 @@ private fun TodayCard(state: OverviewUiState) {
             if (state.today.isEmpty()) {
                 Text("Нема потсетници за денес", style = MaterialTheme.typography.bodyLarge)
             } else {
+                Text("Допрете за детали", style = MaterialTheme.typography.bodySmall, color = FinkiTheme.extra.inkMuted)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     state.today.forEach { item ->
                         val (icon, tint, bg, label) = item.status.visual()
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             // TalkBack reads "09:00, Утринска терапија, Потврдено"
-                            modifier = Modifier.semantics(mergeDescendants = true) {
-                                contentDescription = "${item.time}, ${item.title}, $label"
-                            },
+                            modifier = Modifier
+                                .clip(MaterialTheme.shapes.medium)
+                                .clickable(onClickLabel = "Отвори детали") { onOpen(item) }
+                                .padding(FinkiDimens.Space1)
+                                .semantics(mergeDescendants = true) {
+                                    contentDescription = "${item.time}, ${item.title}, $label"
+                                },
                         ) {
                             Circle(icon, tint, bg, 56.dp)
                             Spacer(Modifier.height(FinkiDimens.Space2))
@@ -141,15 +168,22 @@ private fun TodayCard(state: OverviewUiState) {
 }
 
 @Composable
-private fun WeekCard(week: List<WeekDay>, summary: String) {
+private fun WeekCard(week: List<WeekDay>, summary: String, onOpenDay: (String) -> Unit) {
     val x = FinkiTheme.extra
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(FinkiDimens.Space4), verticalArrangement = Arrangement.spacedBy(FinkiDimens.Space2)) {
             Text("Оваа седмица", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(summary, style = MaterialTheme.typography.bodyLarge)
+            Text("Допрете ден за историја", style = MaterialTheme.typography.bodySmall, color = x.inkMuted)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 week.forEach { day ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val canOpen = day.state == DayState.OK || day.state == DayState.MISSED
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(enabled = canOpen, onClickLabel = "Историја за денот") { onOpenDay(day.date) },
+                    ) {
                         val border = if (day.isToday) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
                         else if (day.state == DayState.FUTURE) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
                         else null
@@ -169,7 +203,7 @@ private fun WeekCard(week: List<WeekDay>, summary: String) {
 }
 
 @Composable
-private fun Circle(icon: ImageVector?, tint: Color, background: Color, size: Dp, border: BorderStroke? = null) {
+internal fun Circle(icon: ImageVector?, tint: Color, background: Color, size: Dp, border: BorderStroke? = null) {
     Box(
         modifier = Modifier.size(size).clip(CircleShape).background(background)
             .then(if (border != null) Modifier.border(border, CircleShape) else Modifier),
@@ -179,10 +213,10 @@ private fun Circle(icon: ImageVector?, tint: Color, background: Color, size: Dp,
     }
 }
 
-private data class StatusVisual(val icon: ImageVector, val tint: Color, val bg: Color, val label: String)
+internal data class StatusVisual(val icon: ImageVector, val tint: Color, val bg: Color, val label: String)
 
 @Composable
-private fun Status.visual(): StatusVisual {
+internal fun Status.visual(): StatusVisual {
     val x = FinkiTheme.extra
     return when (this) {
         Status.CONFIRMED -> StatusVisual(Icons.Default.Check, x.statusOk, x.statusOkBg, "Потврдено")
@@ -209,5 +243,5 @@ private fun OverviewPreview() {
                 WeekDay("Саб", DayState.MISSED, true) + WeekDay("Нед", DayState.FUTURE, false),
         weekSummary = "5 од 6 дена без пропуштено",
     )
-    FinkiTheme { Surface { OverviewContent(state, {}, {}) } }
+    FinkiTheme { Surface { OverviewContent(state, {}, {}, {}) } }
 }
