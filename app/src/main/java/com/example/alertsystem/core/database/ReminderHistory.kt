@@ -29,6 +29,9 @@ interface ReminderLogDao {
 
     @Query("SELECT * FROM reminder_log ORDER BY date DESC, time DESC")
     fun all(): Flow<List<ReminderLog>>
+
+    @Query("SELECT * FROM reminder_log WHERE date BETWEEN :from AND :to")
+    fun between(from: String, to: String): Flow<List<ReminderLog>>
 }
 
 object ReminderHistory {

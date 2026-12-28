@@ -12,6 +12,7 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.compose.*
 import com.example.alertsystem.ui.dashboard.DashboardScreen
+import com.example.alertsystem.ui.overview.OverviewScreen
 import com.example.alertsystem.ui.reminders.AddReminderScreen
 import com.example.alertsystem.ui.reminders.EditReminderScreen
 import com.example.alertsystem.ui.reminders.ReminderScheduleScreen
@@ -80,7 +81,7 @@ fun AppNavHost() {
             }
 
             composable("overview") {
-                Text("Преглед")
+                OverviewScreen()
             }
 
             // list with all reminders

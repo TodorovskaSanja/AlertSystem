@@ -6,7 +6,9 @@ import kotlinx.coroutines.flow.first
 
 class ReminderContainer(context: Context) {
     private val appContext = context.applicationContext
-    private val dao = ReminderDatabase.getDatabase(appContext).reminderDao()
+    private val db = ReminderDatabase.getDatabase(appContext)
+    private val dao = db.reminderDao()
+    val logDao: ReminderLogDao = db.logDao()
 
     val repository: ReminderRepository by lazy {
         ReminderRepository(dao) {

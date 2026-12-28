@@ -25,6 +25,10 @@ import androidx.compose.ui.unit.dp
 import com.example.alertsystem.core.model.Reminder
 import com.example.alertsystem.core.model.Status
 import com.example.alertsystem.ui.components.ReminderCard
+import com.example.alertsystem.ui.history.HistoryViewModel
+import com.example.alertsystem.ui.history.rememberHistoryViewModel
+import com.example.alertsystem.ui.history.HistoryDay
+import com.example.alertsystem.core.model.todayUtcMillis
 import mk.ukim.finki.blizu.core.designsystem.FinkiTheme
 import java.text.SimpleDateFormat
 import java.util.*
@@ -37,12 +41,21 @@ val sampleReminders = listOf(
     Reminder(4, "Вечерна терапија", "20:00", Status.CONFIRMED, "Потврдено во 20:02")
 )
 
-private fun todayUtcMillis(): Long {
-    val now = Calendar.getInstance()
-    return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
-        clear()
-        set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH))
-    }.timeInMillis
+@Composable
+fun DashboardScreen(
+    onOpenReminderSchedule: () -> Unit = {},
+    viewModel: HistoryViewModel = rememberHistoryViewModel(),
+) {
+    val today by viewModel.today.collectAsState()
+    val history by viewModel.history.collectAsState()
+    val filterDate by viewModel.filterDate.collectAsState()
+    DashboardContent(
+        today = today,
+        history = history,
+        filterDate = filterDate,
+        onFilterChange = viewModel::setFilter,
+        onOpenReminderSchedule = onOpenReminderSchedule,
+    )
 }
 
 private fun dateLabel(millis: Long): String {
@@ -53,20 +66,20 @@ private fun dateLabel(millis: Long): String {
 }
 
 @Composable
-fun DashboardScreen(
-    reminders: List<Reminder> = sampleReminders,
-    onOpenReminderSchedule: () -> Unit = {}
+fun DashboardContent(
+    today: List<Reminder>,
+    history: List<HistoryDay>,
+    filterDate: Long?,
+    onFilterChange: (Long?) -> Unit,
+    onOpenReminderSchedule: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(0) }
-    var date by rememberSaveable { mutableStateOf(todayUtcMillis()) }
     var showPicker by rememberSaveable { mutableStateOf(false) }
 
-    // Засега имаме примерни податоци само за денес
-    val shown = if (date == todayUtcMillis()) reminders else emptyList()
-    val confirmed = shown.count { it.status == Status.CONFIRMED }
-    val snoozed = shown.count { it.status == Status.SNOOZED }
-    val missed = shown.count { it.status == Status.MISSED }
-    val summary = "$confirmed од ${shown.size} потврдени"
+    val confirmed = today.count { it.status == Status.CONFIRMED }
+    val snoozed = today.count { it.status == Status.SNOOZED }
+    val missed = today.count { it.status == Status.MISSED }
+    val summary = "$confirmed од ${today.size} потврдени"
     val details = "Одложени: $snoozed · Пропуштени: $missed"
 
     val context = LocalContext.current
@@ -79,7 +92,7 @@ fun DashboardScreen(
             Toast.makeText(context, "Гласот не е достапен на овој уред", Toast.LENGTH_LONG).show()
             return
         }
-        val list = shown.joinToString(". ") { "${it.time}, ${it.title}, ${it.detail}" }
+        val list = today.joinToString(". ") { "${it.time}, ${it.title}, ${it.detail}" }
         tts.speak("$summary. $details. $list", TextToSpeech.QUEUE_FLUSH, null, "screen")
     }
 
@@ -87,7 +100,6 @@ fun DashboardScreen(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -96,7 +108,6 @@ fun DashboardScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-
                 if (tab == 0) OutlinedButton(onClick = ::readAloud) {
                     Icon(Icons.Default.VolumeUp, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -130,18 +141,8 @@ fun DashboardScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+
         if (tab == 0) {
-            item {
-                OutlinedButton(
-                    onClick = { showPicker = true },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                ) {
-                    Icon(Icons.Default.DateRange, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(dateLabel(date), modifier = Modifier.weight(1f))
-                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Избери датум")
-                }
-            }
             item {
                 OutlinedCard(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
                     Column(Modifier.padding(16.dp)) {
@@ -159,14 +160,55 @@ fun DashboardScreen(
                     }
                 }
             }
-            if (shown.isEmpty()) item { Text("Нема потсетници за овој датум") }
-            items(shown, key = { it.id }) { ReminderCard(it) }
+            if (today.isEmpty()) item { Text("Нема потсетници за денес") }
+            items(today, key = { it.id }) { ReminderCard(it) }
         } else {
-            item { Text("Сите потсетници (член 2)") }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = { showPicker = true },
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                    ) {
+                        Icon(Icons.Default.DateRange, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            filterDate?.let { dateLabel(it) } ?: "Сите датуми",
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = "Филтрирај по датум")
+                    }
+                    if (filterDate != null) {
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(
+                            onClick = { onFilterChange(null) },
+                            modifier = Modifier.heightIn(min = 56.dp)
+                        ) { Text("Исчисти") }
+                    }
+                }
+            }
+            if (history.isEmpty()) item {
+                Text(if (filterDate == null) "Сè уште нема записи" else "Нема потсетници за овој датум")
+            }
+            history.forEach { day ->
+                item(key = "header-${day.date}") {
+                    Text(
+                        day.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+                // the same reminder appears on many days, so the key needs the date too
+                items(day.reminders, key = { "${day.date}-${it.id}" }) { ReminderCard(it) }
+            }
         }
     }
 
-    if (showPicker) DateDialog(date, onPick = { date = it }, onClose = { showPicker = false })
+    if (showPicker) DateDialog(
+        initial = filterDate ?: todayUtcMillis(),
+        onPick = { onFilterChange(it) },
+        onClose = { showPicker = false }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -188,5 +230,14 @@ private fun DateDialog(initial: Long, onPick: (Long) -> Unit, onClose: () -> Uni
 @Preview
 @Composable
 fun DashboardPreview() {
-    FinkiTheme { Surface { DashboardScreen() } }
+    FinkiTheme {
+        Surface {
+            DashboardContent(
+                today = sampleReminders,
+                history = listOf(HistoryDay("2026-12-19", "Денес, 19 декември", sampleReminders)),
+                filterDate = null,
+                onFilterChange = {},
+            )
+        }
+    }
 }
